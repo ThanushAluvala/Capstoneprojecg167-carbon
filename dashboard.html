@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CoalMine Dashboard (Live)</title>
+
+  <!-- Tailwind, Chart.js, Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:#f8fafc; color:#0f172a; }
+    .glass { background: rgba(255,255,255,0.92); border: 1px solid rgba(226,232,240,.9); backdrop-filter: blur(6px); }
+    .chart-wrapper { height: 300px; width: 100%; }
+  </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+<!-- Sidebar -->
+<aside class="w-64 bg-slate-900 text-slate-300 hidden md:flex flex-col">
+  <div class="p-6 flex items-center gap-3 border-b border-slate-800">
+    <div class="w-8 h-8 rounded bg-emerald-500 text-white flex items-center justify-center font-bold">C</div>
+    <div class="text-white font-semibold">CarbonMgr</div>
+  </div>
+  <nav class="p-4 space-y-2 flex-1">
+    <button id="nav-dashboard" onclick="switchTab('dashboard')" class="w-full text-left px-3 py-2 rounded bg-emerald-500/10 text-emerald-400">Dashboard</button>
+    <button id="nav-calculator" onclick="switchTab('calculator')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800">Calculator</button>
+    <button id="nav-data-entry" onclick="switchTab('data-entry')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800">Data Entry</button>
+  </nav>
+  <div class="p-4 border-t border-slate-800">
+    <div class="text-white" id="userName">User</div>
+    <div class="text-xs text-slate-400" id="userRole">ROLE</div>
+  </div>
+</aside>
+
+<!-- Main -->
+<main class="flex-1 flex flex-col">
+  <header class="h-16 bg-white border-b flex items-center justify-between px-6">
+    <div class="text-xl font-semibold">CoalMine Dashboard</div>
+    <div>
+      <button onclick="logout()" class="px-3 py-1 bg-red-600 text-white rounded">Logout</button>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-6">
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="max-w-6xl mx-auto space-y-6">
+      <div class="flex justify-between items-end">
+        <div>
+          <h1 class="text-2xl font-bold">Emissions Overview</h1>
+          <p class="text-sm text-slate-500">Live data (if backend available)</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="px-3 py-1 rounded bg-white border">Daily</button>
+          <button class="px-3 py-1 rounded bg-emerald-50 text-emerald-700">Monthly</button>
+          <button class="px-3 py-1 rounded bg-white border">Yearly</button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="glass p-4 rounded">
+          <div class="text-xs text-emerald-600 font-semibold">Total Emissions</div>
+          <div id="kpi-total" class="text-2xl font-bold mt-2">--</div>
+        </div>
+        <div class="glass p-4 rounded">
+          <div class="text-xs text-blue-600 font-semibold">Carbon Intensity</div>
+          <div id="kpi-intensity" class="text-2xl font-bold mt-2">--</div>
+        </div>
+        <div class="glass p-4 rounded">
+          <div class="text-xs text-amber-600 font-semibold">Production</div>
+          <div id="kpi-production" class="text-2xl font-bold mt-2">--</div>
+        </div>
+        <div class="glass p-4 rounded">
+          <div class="text-xs text-teal-600 font-semibold">Carbon Sinks</div>
+          <div id="kpi-sinks" class="text-2xl font-bold mt-2">--</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="glass p-6 rounded lg:col-span-2">
+          <h3 class="font-bold mb-3">Emission Trend vs Production</h3>
+          <div class="chart-wrapper"><canvas id="mainChart"></canvas></div>
+        </div>
+
+        <div class="glass p-6 rounded">
+          <h3 class="font-bold mb-3">Source Breakdown</h3>
+          <div class="chart-wrapper"><canvas id="sourceChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Assets -->
+      <div class="glass p-6 rounded">
+        <h3 class="font-bold mb-3">Top Emitting Assets</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-slate-500 text-xs">
+              <tr>
+                <th class="p-2 text-left">Machine</th>
+                <th class="p-2 text-left">Type</th>
+                <th class="p-2 text-left">Fuel (L)</th>
+                <th class="p-2 text-left">Hours</th>
+                <th class="p-2 text-left">Emissions</th>
+                <th class="p-2 text-left">Status</th>
+              </tr>
+            </thead>
+            <tbody id="assetTable" class="text-slate-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Calculator -->
+    <section id="view-calculator" class="max-w-4xl mx-auto hidden space-y-4">
+      <h2 class="text-xl font-bold">Emission Calculator</h2>
+      <div class="glass p-4 rounded grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input id="calc-diesel" placeholder="Diesel (L)" type="number" class="p-2 border rounded" />
+        <input id="calc-explosives" placeholder="Explosives (kg)" type="number" class="p-2 border rounded" />
+        <input id="calc-electricity" placeholder="Electricity (kWh)" type="number" class="p-2 border rounded" />
+        <button onclick="calculateEmissions()" class="p-2 bg-slate-900 text-white rounded">Calculate</button>
+      </div>
+      <div class="text-lg">Result: <span id="result-total">0.00</span> tCO₂e</div>
+    </section>
+
+    <!-- Data Entry -->
+    <section id="view-data-entry" class="max-w-4xl mx-auto hidden space-y-4">
+      <h2 class="text-xl font-bold">Daily Log Entry</h2>
+      <div class="glass p-4 rounded">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <input id="entry-machine" placeholder="Machine ID" class="p-2 border rounded" />
+          <input id="entry-fuel" placeholder="Fuel (L)" class="p-2 border rounded" type="number" />
+          <input id="entry-hours" placeholder="Hours" class="p-2 border rounded" type="number" />
+          <input id="entry-odom" placeholder="Odometer" class="p-2 border rounded" type="number" />
+        </div>
+        <div class="mt-3">
+          <button onclick="submitEntry()" class="px-4 py-2 bg-slate-900 text-white rounded">Submit Entry</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* -------------------------
+   Config
+--------------------------*/
+const API_BASE = "http://localhost:5000"; // change if your API runs elsewhere
+
+/* -------------------------
+   Small auth check (demo)
+--------------------------*/
+function checkAuth(){ 
+  const u = localStorage.getItem("username"), r = localStorage.getItem("role");
+  if(!u || !r){ /* redirect to index if missing */ /* window.location.href='index.html' */ }
+  document.getElementById("userName").innerText = u || "User";
+  document.getElementById("userRole").innerText = (r || "ROLE").toUpperCase();
+}
+checkAuth();
+function logout(){ localStorage.clear(); window.location.href = "index.html"; }
+
+/* -------------------------
+   Tab switching
+--------------------------*/
+function switchTab(id){
+  ["dashboard","calculator","data-entry"].forEach(v=>{
+    document.getElementById("view-"+v).classList.add("hidden");
+    document.getElementById("nav-"+v)?.classList?.remove("bg-emerald-500/10","text-emerald-400");
+  });
+  document.getElementById("view-"+id).classList.remove("hidden");
+  document.getElementById("nav-"+id)?.classList?.add("bg-emerald-500/10","text-emerald-400");
+}
+
+/* -------------------------
+   Charts init (empty datasets)
+--------------------------*/
+const mainCtx = document.getElementById("mainChart").getContext("2d");
+let mainChart = new Chart(mainCtx, {
+  type: 'line',
+  data: { labels: ['No data'], datasets: [
+    { label: 'Emissions (tCO₂)', data: [0], borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.08)', fill:true, tension:0.3 },
+    { label: 'Production (kT)', data: [0], borderColor:'#3b82f6', borderDash:[5,5], tension:0.3, yAxisID:'y1' }
+  ]},
+  options: { responsive:true, maintainAspectRatio:false, scales:{ y1:{ position:'right', grid:{display:false} } } }
+});
+
+const srcCtx = document.getElementById("sourceChart").getContext("2d");
+let sourceChart = new Chart(srcCtx, {
+  type:'doughnut',
+  data: { labels:['Diesel','Electricity','Explosives','CH4'], datasets:[{ data:[1,1,1,1], backgroundColor:['#1e293b','#10b981','#f59e0b','#ef4444'] }]},
+  options:{ cutout:'70%', responsive:true }
+});
+
+/* -------------------------
+   fetch + update (simple)
+   endpoints expected:
+   GET /api/emissions/trend      -> { labels: [...], emissions: [...], production: [...] }
+   GET /api/emissions/breakdown -> { labels: [...], data: [...] }
+   GET /api/emissions/assets    -> [ { machineId, type, fuelLiters, runningHours, emissions, status }, ... ]
+   GET /api/dashboard/summary   -> { sinks: number }  (optional)
+--------------------------*/
+async function fetchAndUpdateDashboard(){
+  try {
+    // parallel fetches
+    const [trendR, breakdownR, assetsR, summaryR] = await Promise.all([
+      fetch(API_BASE + '/api/emissions/trend', { cache: 'no-store' }).catch(()=>null),
+      fetch(API_BASE + '/api/emissions/breakdown', { cache: 'no-store' }).catch(()=>null),
+      fetch(API_BASE + '/api/emissions/assets', { cache: 'no-store' }).catch(()=>null),
+      fetch(API_BASE + '/api/dashboard/summary', { cache: 'no-store' }).catch(()=>null)
+    ]);
+
+    // TREND
+    if (trendR && trendR.ok) {
+      const t = await trendR.json();
+      let labels = Array.isArray(t.labels) ? t.labels.slice() : (t.labels? [t.labels]: []);
+      let emissions = Array.isArray(t.emissions) ? t.emissions.map(Number) : (t.emissions? [Number(t.emissions)]: []);
+      let production = Array.isArray(t.production) ? t.production.map(Number) : (t.production? [Number(t.production)]: []);
+      // if only one point, prepend a tiny previous point so chart draws a line
+      if (labels.length === 1) {
+        labels.unshift('Prev');
+        emissions.unshift(emissions[0]||0);
+        production.unshift(production[0]||0);
+      }
+      // update main chart
+      mainChart.data.labels = labels.length ? labels : ['No data'];
+      mainChart.data.datasets[0].data = emissions.length ? emissions : [0];
+      mainChart.data.datasets[1].data = production.length ? production : [0];
+      mainChart.update();
+
+      // KPIs: total emissions & production & intensity
+      const totalEm = emissions.reduce((s,n)=> s + (Number(n)||0), 0);
+      const totalProd = production.reduce((s,n)=> s + (Number(n)||0), 0);
+      document.getElementById('kpi-total').innerText = totalEm.toFixed(2) + ' tCO₂';
+      document.getElementById('kpi-production').innerText = totalProd.toFixed(2) + ' kT';
+      const intensity = totalProd > 0 ? (totalEm / totalProd) : 0;
+      document.getElementById('kpi-intensity').innerText = intensity.toFixed(2) + ' kg/t';
+    }
+
+    // BREAKDOWN
+    if (breakdownR && breakdownR.ok) {
+      const b = await breakdownR.json();
+      const labels = Array.isArray(b.labels) ? b.labels : ['Diesel','Electricity','Explosives','CH4'];
+      const dataReal = Array.isArray(b.data) ? b.data.map(Number) : (b.data? [Number(b.data)]: [0,0,0,0]);
+      const nonZero = dataReal.filter(v=>v>0).length;
+      const displayData = (nonZero <= 1) ? dataReal.map(v => v>0 ? v : 0.0001) : dataReal;
+      sourceChart.data.labels = labels;
+      sourceChart.data.datasets[0].data = displayData;
+      sourceChart.update();
+    }
+
+    // ASSETS
+    if (assetsR && assetsR.ok) {
+      const assets = await assetsR.json();
+      const tbody = document.getElementById('assetTable');
+      tbody.innerHTML = '';
+      (Array.isArray(assets) ? assets : []).forEach(a => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-t';
+        tr.innerHTML = `
+          <td class="p-2 font-medium">${a.machineId || ''}</td>
+          <td class="p-2">${a.type || ''}</td>
+          <td class="p-2">${a.fuelLiters ?? ''}</td>
+          <td class="p-2">${a.runningHours ?? ''}</td>
+          <td class="p-2">${(a.emissions ?? 0).toFixed ? (a.emissions).toFixed(2) : (a.emissions ?? '')}</td>
+          <td class="p-2">${a.status || ''}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // SUMMARY (optional)
+    if (summaryR && summaryR.ok) {
+      const s = await summaryR.json();
+      document.getElementById('kpi-sinks').innerText = s.sinks ? `${s.sinks} Trees` : '---';
+    }
+  } catch (err) {
+    console.error('fetchAndUpdateDashboard error', err);
+  }
+}
+
+/* -------------------------
+   Calculator + submitEntry (simple)
+--------------------------*/
+function calculateEmissions(){
+  const d = Number(document.getElementById('calc-diesel').value) || 0;
+  const e = Number(document.getElementById('calc-explosives').value) || 0;
+  const p = Number(document.getElementById('calc-electricity').value) || 0;
+  const total = (d*2.68 + e*0.17 + p*0.82)/1000;
+  document.getElementById('result-total').innerText = total.toFixed(2);
+}
+
+async function submitEntry(){
+  try {
+    const payload = {
+      machineId: document.getElementById('entry-machine').value.trim(),
+      fuelLiters: Number(document.getElementById('entry-fuel').value) || 0,
+      runningHours: Number(document.getElementById('entry-hours').value) || 0,
+      odometer: Number(document.getElementById('entry-odom').value) || 0,
+      type: 'Field'
+    };
+    if(!payload.machineId) return alert('Enter Machine ID');
+    const res = await fetch(API_BASE + '/api/entries', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+    });
+    if(!res.ok){ const body = await res.json().catch(()=>({message:'Server error'})); throw new Error(body.message||'Save failed'); }
+    alert('Saved entry');
+    // refresh dashboard
+    await fetchAndUpdateDashboard();
+    // clear inputs
+    ['entry-machine','entry-fuel','entry-hours','entry-odom'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+  } catch(err){ console.error(err); alert('Error saving entry: '+(err.message||err)); }
+}
+
+/* -------------------------
+   Initial load
+--------------------------*/
+document.addEventListener('DOMContentLoaded', () => {
+  if(typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+  // initial fetch
+  fetchAndUpdateDashboard();
+  // poll every 20s to keep charts live (optional)
+  setInterval(fetchAndUpdateDashboard, 20000);
+});
+</script>
+
+</body>
+</html>

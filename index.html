@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CoalMine Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-100 h-screen flex items-center justify-center">
+
+  <div class="bg-white p-8 rounded-xl shadow-lg w-96">
+    <h2 class="text-2xl font-bold text-center mb-6 text-slate-800">CoalMine Portal</h2>
+
+    <div class="space-y-4">
+      <input id="username" type="text" placeholder="Username"
+        class="w-full p-3 border rounded-lg bg-slate-50 focus:ring-2 focus:ring-emerald-500 outline-none">
+
+      <input id="password" type="password" placeholder="Password"
+        class="w-full p-3 border rounded-lg bg-slate-50 focus:ring-2 focus:ring-emerald-500 outline-none">
+
+      <button onclick="login()"
+        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium">
+        Login
+      </button>
+    </div>
+
+    <p class="text-xs text-slate-500 text-center mt-4">
+      Use demo credentials: admin1 / operator1 / govt1
+    </p>
+  </div>
+
+  <script>
+    async function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      if (!username || !password) {
+        alert("Enter both username and password");
+        return;
+      }
+
+      const res = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.message);
+        return;
+      }
+
+      // Save basic user data (for demo)
+      localStorage.setItem("username", data.username);
+      localStorage.setItem("role", data.role);
+
+      // Redirect based on role  
+      if (data.role === "operator") window.location.href = "dashboard.html";
+      if (data.role === "official") window.location.href = "dashboard.html";
+      if (data.role === "admin") window.location.href = "dashboard.html";
+    }
+  </script>
+
+</body>
+</html>
